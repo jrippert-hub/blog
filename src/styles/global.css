@@ -21,6 +21,7 @@
 html {
 	background-color: var(--bg);
 	color: var(--text);
+	scroll-behavior: smooth;
 }
 
 body {
@@ -111,11 +112,58 @@ li {
 	margin-bottom: 0.35rem;
 }
 
+/* Table of Contents & Topics */
+.toc {
+	margin: 2rem 0 2.5rem 0;
+	padding: 1rem 1.25rem;
+	border: 1px solid var(--border);
+	border-radius: 4px;
+}
+
+.toc-title {
+	font-size: 15px;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--text-muted);
+	margin: 0 0 0.6rem 0;
+	font-weight: 600;
+}
+
+.toc-list {
+	list-style: none;
+	padding: 0;
+	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem 1.25rem;
+}
+
+.toc-list li {
+	margin: 0;
+	font-size: 17px;
+}
+
+.topic-section {
+	margin-top: 2.75rem;
+}
+
+.topic-heading {
+	font-size: 1.25rem;
+	margin: 0 0 1rem 0;
+	padding-bottom: 0.35rem;
+	border-bottom: 1px solid var(--border);
+}
+
+.post-topic {
+	color: var(--text-muted);
+	font-size: 16px;
+}
+
 /* Post list on Home */
 .post-list {
 	list-style: none;
 	padding: 0;
-	margin: 2.5rem 0 0 0;
+	margin: 1.5rem 0 0 0;
 }
 
 .post-item {

@@ -1,6 +1,7 @@
 ---
 title: "Hello"
 pubDate: 2026-11-08
+topic: "General"
 description: "A first post on this blog."
 ---
 

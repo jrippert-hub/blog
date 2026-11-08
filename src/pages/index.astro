@@ -9,6 +9,17 @@ import { SITE_DESCRIPTION, SITE_TITLE } from '../consts';
 const posts = (
 	await getCollection('blog', ({ data }) => import.meta.env.DEV || !data.draft)
 ).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
+
+// Group posts by topic
+const postsByTopic = posts.reduce<Record<string, typeof posts>>((acc, post) => {
+	const topic = post.data.topic || 'General';
+	if (!acc[topic]) acc[topic] = [];
+	acc[topic].push(post);
+	return acc;
+}, {});
+
+// Topics sorted alphabetically
+const topics = Object.keys(postsByTopic).sort();
 ---
 
 <!doctype html>
@@ -23,17 +34,45 @@ const posts = (
 				I am Julian. I think and write about technology, systems, and ideas.
 			</p>
 
-			<ul class="post-list">
-				{posts.map((post) => (
-					<li class="post-item">
-						<span class="post-title">
-							<a href={`/blog/${post.id}/`}>{post.data.title}</a>
-							{post.data.draft && <em style="font-size: 0.85em; color: var(--text-muted);"> (Draft)</em>}
-						</span>
-						<span class="post-date"><FormattedDate date={post.data.pubDate} /></span>
-					</li>
-				))}
-			</ul>
+			{topics.length > 0 && (
+				<nav class="toc" aria-label="Table of Contents">
+					<h2 class="toc-title">Table of Contents</h2>
+					<ul class="toc-list">
+						{topics.map((topic) => {
+							const slug = topic.toLowerCase().replace(/\s+/g, '-');
+							return (
+								<li>
+									<a href={`#${slug}`}>{topic}</a>
+								</li>
+							);
+						})}
+					</ul>
+				</nav>
+			)}
+
+			{topics.map((topic) => {
+				const slug = topic.toLowerCase().replace(/\s+/g, '-');
+				return (
+					<section id={slug} class="topic-section">
+						<h2 class="topic-heading">{topic}</h2>
+						<ul class="post-list">
+							{postsByTopic[topic].map((post) => (
+								<li class="post-item">
+									<span class="post-title">
+										<a href={`/blog/${post.id}/`}>{post.data.title}</a>
+										{post.data.draft && (
+											<em style="font-size: 0.85em; color: var(--text-muted);"> (Draft)</em>
+										)}
+									</span>
+									<span class="post-date">
+										<FormattedDate date={post.data.pubDate} />
+									</span>
+								</li>
+							))}
+						</ul>
+					</section>
+				);
+			})}
 		</main>
 		<Footer />
 	</body>
