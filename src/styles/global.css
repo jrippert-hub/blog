@@ -66,11 +66,156 @@ header.site-header {
 }
 
 .site-nav {
+	display: flex;
+	gap: 1.25rem;
 	font-size: 16px;
 }
 
 .site-nav a {
 	color: var(--text-muted);
+}
+
+/* Prayer Journal Layout */
+body.prayer-journal-page {
+	max-width: 860px;
+}
+
+.journal-header {
+	margin-bottom: 2rem;
+}
+
+.journal-header h1 {
+	margin-bottom: 0.35rem;
+}
+
+.journal-subtitle {
+	color: var(--text-muted);
+	font-size: 16px;
+	margin: 0;
+}
+
+.journal-layout {
+	display: flex;
+	align-items: flex-start;
+	gap: 2.5rem;
+}
+
+.journal-tabs {
+	flex: 0 0 165px;
+	position: sticky;
+	top: 2rem;
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	border-right: 1px solid var(--border);
+	padding-right: 1rem;
+}
+
+.journal-tab {
+	appearance: none;
+	background: none;
+	border: 0;
+	border-left: 2px solid transparent;
+	padding: 0.38rem 0.65rem;
+	margin: 0;
+	text-align: left;
+	font-family: inherit;
+	font-size: 15px;
+	line-height: 1.35;
+	color: var(--text-muted);
+	cursor: pointer;
+	border-radius: 0 3px 3px 0;
+}
+
+.journal-tab:hover {
+	color: var(--text);
+}
+
+.journal-tab[aria-selected='true'] {
+	color: var(--text);
+	font-weight: 600;
+	border-left-color: var(--text);
+	background: rgba(127, 127, 127, 0.08);
+}
+
+.journal-tab:focus-visible {
+	outline: 1px solid var(--text);
+	outline-offset: 2px;
+}
+
+.journal-entries {
+	flex: 1;
+	min-width: 0;
+	max-width: 650px;
+}
+
+.journal-entry[hidden] {
+	display: none;
+}
+
+.journal-entry-header {
+	margin-bottom: 1.5rem;
+	padding-bottom: 0.65rem;
+	border-bottom: 1px solid var(--border);
+}
+
+.journal-entry-date {
+	margin: 0;
+	font-size: 1.35rem;
+}
+
+.journal-entry-title {
+	margin: 0.2rem 0 0 0;
+	color: var(--text-muted);
+	font-size: 16px;
+}
+
+.journal-entry-body > :first-child {
+	margin-top: 0;
+}
+
+.journal-empty {
+	color: var(--text-muted);
+}
+
+@media (max-width: 720px) {
+	body.prayer-journal-page {
+		max-width: 650px;
+	}
+
+	.journal-layout {
+		flex-direction: column;
+		gap: 1.5rem;
+	}
+
+	.journal-tabs {
+		position: static;
+		flex: none;
+		width: 100%;
+		flex-direction: row;
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		gap: 0.35rem;
+		border-right: 0;
+		border-bottom: 1px solid var(--border);
+		padding-right: 0;
+		padding-bottom: 0.65rem;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	.journal-tab {
+		flex: 0 0 auto;
+		border-left: 0;
+		border-bottom: 2px solid transparent;
+		border-radius: 3px 3px 0 0;
+		padding: 0.3rem 0.6rem;
+		white-space: nowrap;
+	}
+
+	.journal-tab[aria-selected='true'] {
+		border-left-color: transparent;
+		border-bottom-color: var(--text);
+	}
 }
 
 /* Headings */

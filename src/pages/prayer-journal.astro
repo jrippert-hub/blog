@@ -1,0 +1,308 @@
+---
+import BaseHead from '../components/BaseHead.astro';
+import Footer from '../components/Footer.astro';
+import Header from '../components/Header.astro';
+import { compiledContent } from '../content/prayer-journal.md';
+
+interface JournalEntry {
+	id: string;
+	tabLabel: string;
+	displayDate: string;
+	subtitle: string;
+	html: string;
+	timestamp: number | null;
+	order: number;
+}
+
+const MONTHS: Record<string, number> = {
+	jan: 0, january: 0,
+	feb: 1, february: 1,
+	mar: 2, march: 2,
+	apr: 3, april: 3,
+	may: 4,
+	jun: 5, june: 5,
+	jul: 6, july: 6,
+	aug: 7, august: 7,
+	sep: 8, sept: 8, september: 8,
+	oct: 9, october: 9,
+	nov: 10, november: 10,
+	dec: 11, december: 11,
+};
+
+function decodeHtmlEntities(input: string): string {
+	return input
+		.replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+		.replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(parseInt(dec, 10)))
+		.replace(/&mdash;/g, '—')
+		.replace(/&ndash;/g, '–')
+		.replace(/&amp;/g, '&')
+		.replace(/&lt;/g, '<')
+		.replace(/&gt;/g, '>')
+		.replace(/&quot;/g, '"')
+		.replace(/&#39;|&apos;/g, "'");
+}
+
+function stripTags(input: string): string {
+	return decodeHtmlEntities(input.replace(/<[^>]+>/g, '')).trim();
+}
+
+function makeUtcDate(year: number, monthIndex: number, day: number): Date | null {
+	if (monthIndex < 0 || monthIndex > 11 || day < 1 || day > 31) return null;
+	const d = new Date(Date.UTC(year, monthIndex, day));
+	if (
+		d.getUTCFullYear() !== year ||
+		d.getUTCMonth() !== monthIndex ||
+		d.getUTCDate() !== day
+	) {
+		return null;
+	}
+	return d;
+}
+
+function parseEntryDate(raw: string): Date | null {
+	const text = raw.trim();
+
+	// YYYY-MM-DD, YYYY/MM/DD, YYYY_MM_DD
+	let m = text.match(/^(\d{4})[-/_](\d{1,2})[-/_](\d{1,2})$/);
+	if (m) {
+		return makeUtcDate(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+	}
+
+	// MM/DD/YYYY, MM-DD-YYYY, MM_DD_YYYY, or 2-digit year
+	m = text.match(/^(\d{1,2})[-/_](\d{1,2})[-/_](\d{2}|\d{4})$/);
+	if (m) {
+		const rawYear = Number(m[3]);
+		const year = rawYear < 100 ? 2000 + rawYear : rawYear;
+		return makeUtcDate(year, Number(m[1]) - 1, Number(m[2]));
+	}
+
+	// Month D, YYYY (e.g., Dec 29, 2026 or December 29 2026)
+	m = text.match(/^([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/);
+	if (m) {
+		const monthIndex = MONTHS[m[1].toLowerCase()];
+		if (monthIndex !== undefined) {
+			return makeUtcDate(Number(m[3]), monthIndex, Number(m[2]));
+		}
+	}
+
+	// D Month YYYY (e.g., 29 Dec 2026)
+	m = text.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\.?,?\s+(\d{4})$/);
+	if (m) {
+		const monthIndex = MONTHS[m[2].toLowerCase()];
+		if (monthIndex !== undefined) {
+			return makeUtcDate(Number(m[3]), monthIndex, Number(m[1]));
+		}
+	}
+
+	return null;
+}
+
+function formatDateLabel(date: Date): string {
+	return date.toLocaleDateString('en-US', {
+		year: 'numeric',
+		month: 'short',
+		day: 'numeric',
+		timeZone: 'UTC',
+	});
+}
+
+function slugify(value: string): string {
+	return value
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '') || 'entry';
+}
+
+function parseJournalEntries(html: string): JournalEntry[] {
+	const headingRegex = /<h2\b[^>]*>([\s\S]*?)<\/h2>/gi;
+	const matches = Array.from(html.matchAll(headingRegex));
+	const usedIds = new Set<string>();
+
+	const entries: JournalEntry[] = matches.map((match, idx) => {
+		const headingText = stripTags(match[1]);
+		const start = (match.index ?? 0) + match[0].length;
+		const end = idx + 1 < matches.length ? (matches[idx + 1].index ?? html.length) : html.length;
+		const bodyHtml = html.slice(start, end).trim();
+
+		// Optional subtitle after " — ", " – ", " - ", " | ", or ": "
+		const parts = headingText.split(/\s+(?:—|–|-|\|)\s+|\s*:\s+/);
+		const candidateDate = parts[0].trim();
+		const subtitle = parts.slice(1).join(' — ').trim();
+		const parsedDate = parseEntryDate(candidateDate);
+
+		const displayDate = parsedDate ? formatDateLabel(parsedDate) : headingText;
+		const tabLabel = parsedDate ? formatDateLabel(parsedDate) : headingText;
+		const baseSlug = parsedDate
+			? parsedDate.toISOString().slice(0, 10)
+			: slugify(headingText);
+
+		let id = baseSlug;
+		let suffix = 2;
+		while (usedIds.has(id)) {
+			id = `${baseSlug}-${suffix++}`;
+		}
+		usedIds.add(id);
+
+		return {
+			id,
+			tabLabel,
+			displayDate,
+			subtitle: parsedDate ? subtitle : '',
+			html: bodyHtml,
+			timestamp: parsedDate ? parsedDate.getTime() : null,
+			order: idx,
+		};
+	});
+
+	// Sort dated entries newest first; keep file order for ties or undated entries
+	return entries.sort((a, b) => {
+		if (a.timestamp !== null && b.timestamp !== null) {
+			if (b.timestamp !== a.timestamp) return b.timestamp - a.timestamp;
+			return a.order - b.order;
+		}
+		if (a.timestamp !== null) return -1;
+		if (b.timestamp !== null) return 1;
+		return a.order - b.order;
+	});
+}
+
+const fullHtml = await compiledContent();
+const entries = parseJournalEntries(fullHtml);
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<BaseHead title="Prayer Journal" description="Dated prayer journal entries." />
+	</head>
+	<body class="prayer-journal-page">
+		<Header />
+		<main>
+			<nav class="post-nav">
+				<a href="/" class="back-link">&larr; Back to home</a>
+			</nav>
+			<header class="journal-header">
+				<h1>Prayer Journal</h1>
+				<p class="journal-subtitle">
+					Select a date to read that day's entry.
+				</p>
+			</header>
+
+			{entries.length === 0 ? (
+				<p class="journal-empty">
+					No entries yet. Add a <code>## YYYY-MM-DD</code> heading to <code>src/content/prayer-journal.md</code> to start.
+				</p>
+			) : (
+				<div class="journal-layout" data-journal>
+					<div class="journal-tabs" role="tablist" aria-label="Prayer journal dates" aria-orientation="vertical">
+						{entries.map((entry, idx) => (
+							<button
+								type="button"
+								class="journal-tab"
+								role="tab"
+								id={`tab-${entry.id}`}
+								aria-controls={`panel-${entry.id}`}
+								aria-selected={idx === 0 ? 'true' : 'false'}
+								tabindex={idx === 0 ? 0 : -1}
+								data-entry-id={entry.id}
+							>
+								{entry.tabLabel}
+							</button>
+						))}
+					</div>
+
+					<div class="journal-entries">
+						{entries.map((entry, idx) => (
+							<article
+								class="journal-entry"
+								role="tabpanel"
+								id={`panel-${entry.id}`}
+								aria-labelledby={`tab-${entry.id}`}
+								data-entry-panel={entry.id}
+								hidden={idx !== 0}
+							>
+								<header class="journal-entry-header">
+									<h2 class="journal-entry-date">{entry.displayDate}</h2>
+									{entry.subtitle && (
+										<p class="journal-entry-title">{entry.subtitle}</p>
+									)}
+								</header>
+								<div class="journal-entry-body" set:html={entry.html} />
+							</article>
+						))}
+					</div>
+				</div>
+			)}
+		</main>
+		<Footer />
+
+		<script>
+			const container = document.querySelector<HTMLElement>('[data-journal]');
+			if (container) {
+				const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+				const panels = Array.from(container.querySelectorAll<HTMLElement>('[role="tabpanel"]'));
+
+				function activate(entryId: string, options: { updateHash?: boolean; focusTab?: boolean } = {}) {
+					const targetTab = tabs.find((tab) => tab.dataset.entryId === entryId);
+					if (!targetTab) return false;
+
+					for (const tab of tabs) {
+						const selected = tab === targetTab;
+						tab.setAttribute('aria-selected', String(selected));
+						tab.tabIndex = selected ? 0 : -1;
+					}
+
+					for (const panel of panels) {
+						panel.hidden = panel.dataset.entryPanel !== entryId;
+					}
+
+					if (options.focusTab) {
+						targetTab.focus();
+					}
+
+					if (options.updateHash && location.hash !== `#${entryId}`) {
+						history.replaceState(null, '', `#${entryId}`);
+					}
+
+					return true;
+				}
+
+				function activateFromHash() {
+					const hashId = decodeURIComponent(location.hash.replace(/^#/, ''));
+					if (hashId) {
+						activate(hashId);
+					}
+				}
+
+				tabs.forEach((tab, index) => {
+					tab.addEventListener('click', () => {
+						const id = tab.dataset.entryId;
+						if (id) activate(id, { updateHash: true });
+					});
+
+					tab.addEventListener('keydown', (event) => {
+						let nextIndex = -1;
+						if (event.key === 'ArrowDown' || event.key === 'ArrowRight') {
+							nextIndex = (index + 1) % tabs.length;
+						} else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') {
+							nextIndex = (index - 1 + tabs.length) % tabs.length;
+						} else if (event.key === 'Home') {
+							nextIndex = 0;
+						} else if (event.key === 'End') {
+							nextIndex = tabs.length - 1;
+						}
+
+						if (nextIndex !== -1) {
+							event.preventDefault();
+							const nextId = tabs[nextIndex].dataset.entryId;
+							if (nextId) activate(nextId, { updateHash: true, focusTab: true });
+						}
+					});
+				});
+
+				window.addEventListener('hashchange', activateFromHash);
+				activateFromHash();
+			}
+		</script>
+	</body>
+</html>
